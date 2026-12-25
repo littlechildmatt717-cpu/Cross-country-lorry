@@ -1,0 +1,32 @@
+name: Make signing key (run once)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      PRIVATE_REPO: ${{ github.event.repository.private }}
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Safety checks
+        run: |
+          if [ "$PRIVATE_REPO" != "true" ]; then echo "::error::Make this repository private first, or other people could download your key."; exit 1; fi
+          if [ -n "$KEYSTORE_BASE64" ]; then echo "::error::You already have a key. Keep using it."; exit 1; fi
+          if [ ${#KEYSTORE_PASSWORD} -lt 6 ]; then echo "::error::Add a secret called KEYSTORE_PASSWORD (6 or more characters) first."; exit 1; fi
+      - name: Make the key
+        run: |
+          mkdir key
+          keytool -genkeypair -keystore key/upload.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass:env KEYSTORE_PASSWORD -dname "CN=Cross Country Lorry"
+          base64 -w0 key/upload.jks > key/KEYSTORE_BASE64.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signing-key-keep-safe
+          path: key
+          retention-days: 1
