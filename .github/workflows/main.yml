@@ -23,6 +23,24 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Find the game files
+        run: |
+          complete() { [ -f "$1/package.json" ] && [ -f "$1/capacitor.config.json" ] && [ -f "$1/www/index.html" ] && [ -f "$1/scripts/setup-android.mjs" ] && [ -f "$1/scripts/copy-fonts.mjs" ] && [ -d "$1/android-res" ]; }
+          if ! complete .; then
+            find . -name '*.zip' -not -path './.git/*' | while read -r Z; do unzip -qo "$Z" -d "$RUNNER_TEMP/game" || true; done
+            FOUND=""
+            while read -r P; do
+              D=$(dirname "$P")
+              if complete "$D"; then FOUND="$D"; break; fi
+            done < <(find . "$RUNNER_TEMP" -name package.json -not -path '*/node_modules/*' 2>/dev/null)
+            if [ -z "$FOUND" ]; then
+              echo "::error::The game files are missing. Upload cross-country-lorry.zip to this repository and run this again."
+              echo "Files in the repository now:"; find . -type f -not -path './.git/*' | head -60
+              exit 1
+            fi
+            echo "Found the game in $FOUND"
+            cp -r "$FOUND"/. .
+          fi
       - name: Get the app tools
         run: npm install
       - name: Make the Android project
