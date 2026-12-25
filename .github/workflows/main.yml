@@ -41,6 +41,11 @@ jobs:
             echo "Found the game in $FOUND"
             cp -r "$FOUND"/. .
           fi
+          # Android only accepts picture folders spelled "mipmap"
+          for D in android-res/*-*; do
+            GOOD="android-res/mipmap-${D#android-res/*-}"
+            if [ -d "$D" ] && [ "$D" != "$GOOD" ]; then echo "Renaming $D to $GOOD"; mkdir -p "$GOOD"; cp -r "$D"/. "$GOOD"/; rm -rf "$D"; fi
+          done
       - name: Get the app tools
         run: npm install
       - name: Make the Android project
